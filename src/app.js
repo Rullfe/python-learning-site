@@ -5,8 +5,15 @@
   const $ = (s, el = document) => el.querySelector(s);
   const $$ = (s, el = document) => [...el.querySelectorAll(s)];
   const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-  const store = {
-    get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } },
+  // #rrggbb → rgba(...)，用于按主题色生成浅底色
+  function hexToRgba(hex, a) {
+    const h = String(hex).replace('#', '');
+    const full = h.length === 3 ? h.split('').map((c) => c + c).join('') : h;
+    const n = parseInt(full, 16);
+    if (Number.isNaN(n)) return 'rgba(55,118,171,' + a + ')';
+    return 'rgba(' + ((n >> 16) & 255) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',' + a + ')';
+  }
+  const store = {    get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } },
     set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
   };
 
@@ -437,10 +444,17 @@
     }
     COURSE = data;
     COURSE.chapters.forEach((c) => {
+      (c.blocks || []).forEach((b) => {
+        // 去掉模板字符串首尾的空行，避免代码块顶部出现空白
+        if (b.type === 'code' && typeof b.code === 'string') b.code = b.code.replace(/^\n+/, '').replace(/\s+$/, '');
+      });
       c.codeLines = (c.blocks || []).filter((b) => b.type === 'code').reduce((a, b) => a + b.code.split('\n').length, 0);
     });
     META = { title: COURSE.title, accent: COURSE.accent || '#3776ab' };
-    if (COURSE.accent) document.documentElement.style.setProperty('--accent', COURSE.accent);
+    if (COURSE.accent) {
+      document.documentElement.style.setProperty('--accent', COURSE.accent);
+      document.documentElement.style.setProperty('--accent-soft', hexToRgba(COURSE.accent, 0.12));
+    }
     if (COURSE.accent2) document.documentElement.style.setProperty('--accent-2', COURSE.accent2);
     $('#siteTitle').textContent = COURSE.title;
     $('#siteSub').textContent = COURSE.subtitle || '';

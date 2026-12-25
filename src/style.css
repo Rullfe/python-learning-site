@@ -110,8 +110,8 @@ button { font-family: inherit; cursor: pointer; }
   background: var(--bg-soft); color: var(--muted);
 }
 .side-link.active .num, .side-link.done .num { background: var(--accent); color: #fff; }
-.side-link .dot { margin-left: auto; width: 6px; height: 6px; border-radius: 50%; background: var(--line); }
-.side-link.done .dot { background: var(--ok); }
+.side-link .dot { margin-left: auto; width: 6px; height: 6px; border-radius: 50%; background: var(--ok); opacity: 0; }
+.side-link.done .dot { opacity: 1; }
 
 .main { flex: 1; min-width: 0; padding: 32px 28px 90px; }
 .container { max-width: 800px; margin: 0 auto; }
