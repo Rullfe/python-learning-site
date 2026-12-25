@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="zh-CN" data-site="python" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Python 学习站 · 从入门到进阶</title>
+<meta name="description" content="免费、系统的 Python 学习路线：基础语法、面向对象、生成器装饰器、asyncio 并发与工程实战，含示例代码与随堂测验。">
+<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<header class="site-header">
+  <a class="brand" href="./"><span class="logo">Py</span><span>Python 学习站</span></a>
+  <nav>
+    <a href="#courses">课程</a>
+    <a href="#roadmap">学习路线</a>
+    <button class="icon-btn" id="themeToggle" aria-label="切换主题">🌙</button>
+  </nav>
+</header>
+
+<main>
+  <section class="hero">
+    <p class="eyebrow">零基础友好 · 纯前端交互 · 进度本地保存</p>
+    <h1>把 <em>Python</em> 学成<br>真正能用的工具</h1>
+    <p class="lead">12 章循序渐进的课程，每章配核心知识点、可复制的示例代码和一道随堂测验。不用装环境，先建立直觉，再写出能跑的代码。</p>
+    <div class="hero-actions">
+      <a class="btn primary" href="#courses">开始学习 →</a>
+      <a class="btn" href="#roadmap">查看学习路线</a>
+    </div>
+    <div class="stats" id="heroStats"></div>
+  </section>
+
+  <section class="progress-wrap">
+    <div class="progress-top"><b>我的学习进度</b><span id="progressText">0 / 0</span></div>
+    <div class="bar"><i id="progressBar"></i></div>
+    <div class="progress-top" style="margin:10px 0 0;font-weight:400;color:var(--muted)"><span style="color:var(--muted)">标记「已学」后自动保存在本机浏览器</span><span id="progressPct">0%</span></div>
+  </section>
+
+  <section id="courses">
+    <div class="section-head"><h2>课程目录</h2><p>点击任意章节，展开知识点、代码与测验。</p></div>
+    <div class="toolbar">
+      <input id="search" type="search" placeholder="搜索章节 / 知识点…" aria-label="搜索课程">
+      <div class="filters" id="filters"></div>
+    </div>
+    <div class="grid" id="courseGrid"></div>
+    <p class="empty" id="empty" hidden>没有匹配的章节，换个关键词试试。</p>
+  </section>
+
+  <section id="roadmap">
+    <div class="section-head"><h2>学习路线</h2><p>按阶段推进，比零散刷教程更高效。</p></div>
+    <div class="road" id="roadList"></div>
+  </section>
+</main>
+
+<footer>Python 学习站 · 内容与进度保存在浏览器本地 · 部署于 Cloudflare Workers &amp; Pages</footer>
+
+<div class="mask" id="mask"></div>
+<aside class="drawer" id="drawer" aria-label="章节详情"><div id="drawerBody"></div></aside>
+
+<script src="./data.js"></script>
+<script src="./app.js"></script>
+</body>
+</html>
