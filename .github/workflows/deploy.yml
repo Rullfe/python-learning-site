@@ -34,12 +34,12 @@ jobs:
           npm install --no-audit --no-fund
           npm run build
 
-      - name: Deploy Pages project (with _worker.js edge API)
+      - name: Deploy Pages project (production, with _worker.js edge API)
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ steps.cf.outputs.account_id }}
         run: |
           set -o pipefail
-          npx wrangler pages deploy dist --project-name="$PROJECT" --branch=main 2>&1 | tee deploy.log
+          npx wrangler pages deploy dist --project-name="$PROJECT" 2>&1 | tee deploy.log
 
       - name: Provision auth backend (KV + env vars)
         id: provision
@@ -48,7 +48,7 @@ jobs:
         run: |
           set -o pipefail
           python3 - <<'PY' | tee provision.log
-          import json, os, secrets, urllib.request, urllib.error, sys
+          import json, os, secrets, urllib.request, urllib.error
 
           token = os.environ['CLOUDFLARE_API_TOKEN']
           aid = os.environ['CLOUDFLARE_ACCOUNT_ID']
@@ -103,26 +103,58 @@ jobs:
       - name: Re-deploy to activate bindings
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ steps.cf.outputs.account_id }}
-        run: npx wrangler pages deploy dist --project-name="$PROJECT" --branch=main
+        run: npx wrangler pages deploy dist --project-name="$PROJECT"
 
       - name: Smoke test & report
         if: always()
         env:
           GH_TOKEN: ${{ github.token }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ steps.cf.outputs.account_id }}
           KV_ENABLED: ${{ steps.provision.outputs.kv_enabled }}
         run: |
-          sleep 12
+          sleep 10
           python3 - <<'PY'
           import json, os, urllib.request, urllib.error
+
+          token = os.environ['CLOUDFLARE_API_TOKEN']
+          aid = os.environ['CLOUDFLARE_ACCOUNT_ID']
           project = os.environ['PROJECT']
           lines = ['commit: `' + os.environ.get('GITHUB_SHA', '')[:8] + '`',
                    'KV 持久化: `' + os.environ.get('KV_ENABLED', 'unknown') + '`']
-          for path in ['/api/auth/config', '/api/auth/me', '/api/health']:
+
+          # 通过 Cloudflare API 读取项目与最新 production 部署信息（可信来源）
+          def cf(path):
+              r = urllib.request.Request('https://api.cloudflare.com/client/v4' + path,
+                  headers={'Authorization': 'Bearer ' + token})
               try:
-                  with urllib.request.urlopen(f'https://{project}.pages.dev{path}', timeout=25) as r:
-                      lines.append(f'`{path}` → {r.status} ' + r.read().decode()[:300].replace('\n', ' '))
-              except Exception as e:
-                  lines.append(f'`{path}` → 失败: {e}')
+                  with urllib.request.urlopen(r, timeout=30) as x: return json.loads(x.read() or b'{}')
+              except Exception as e: return {'success': False, 'raw': str(e)}
+          p = cf(f'/accounts/{aid}/pages/projects/{project}')
+          if p.get('success'):
+              r = p['result']
+              lines.append(f"Pages 项目: `{r.get('name')}` · 生产分支 `{r.get('production_branch')}` · 域名 `{r.get('domains', [''])[0] if r.get('domains') else project + '.pages.dev'}`")
+          d = cf(f'/accounts/{aid}/pages/projects/{project}/deployments?per_page=1')
+          if d.get('success') and d.get('result'):
+              x = d['result'][0]
+              lines.append(f"最新部署: `{x.get('id')}` · 环境 `{x.get('environment')}` · 创建于 {x.get('created_on')} · {x.get('url')}")
+
+          # 线上内容探测：403 policy_default_denied 是出口网络策略，不是站点故障
+          def fetch(url):
+              r = urllib.request.Request(url, headers={'User-Agent': 'Mozilla/5.0 (compatible; deploy-smoke/1.0)'})
+              try:
+                  with urllib.request.urlopen(r, timeout=25) as x: return x.status, x.read().decode('utf-8', 'replace')[:2000]
+              except urllib.error.HTTPError as e: return e.code, e.read().decode('utf-8', 'replace')[:300]
+              except Exception as e: return 0, str(e)
+          status, html = fetch(f'https://{project}.pages.dev/')
+          if status == 200:
+              lines.append('首页: `200` · `data-site=' + ('python' if 'data-site="python"' in html else 'cpp') + '` · 版本化样式 ' + ('✓' if 'style.css?v=' in html else '✗') + ' · 登录模块 ' + ('✓' if 'auth.js?v=' in html else '✗'))
+          else:
+              tag = '出口网络策略拦截（非站点故障）' if 'policy_default_denied' in html else '未验证'
+              lines.append(f'首页探测: `{status}` · {tag}')
+          for path in ['/version.txt', '/api/auth/config', '/api/health']:
+              s, t = fetch(f'https://{project}.pages.dev{path}')
+              lines.append(f'`{path}` → `{s}` ' + ('`' + t.replace('\n', ' ')[:180] + '`' if s == 200 else ('· 出口策略拦截' if 'policy_default_denied' in t else '· ' + t[:80])))
+
           body = '## 部署自检\n\n' + '\n\n'.join(lines)
           print(body)
           api = 'https://api.github.com/repos/' + os.environ['GITHUB_REPOSITORY']
@@ -132,10 +164,10 @@ jobs:
                                          method=method, headers=hdr)
               try:
                   with urllib.request.urlopen(r, timeout=30) as x: return json.loads(x.read() or b'{}')
-              except Exception as e: return {}
+              except Exception: return {}
           issues = call('GET', '/issues?state=open&per_page=100')
-          old = next((i for i in issues if isinstance(issues, list) and i.get('title') == '部署自检报告'), None)
           if isinstance(issues, list):
+              old = next((i for i in issues if i.get('title') == '部署自检报告'), None)
               if old: call('PATCH', '/issues/' + str(old['number']), {'body': body})
               else: call('POST', '/issues', {'title': '部署自检报告', 'body': body})
           PY

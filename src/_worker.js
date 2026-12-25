@@ -393,7 +393,9 @@ export default {
     const headers = new Headers(res.headers);
     for (const [k, v] of Object.entries(SECURITY)) headers.set(k, v);
     if (url.pathname === '/' || url.pathname.endsWith('.html')) {
-      headers.set('cache-control', 'public, max-age=60, stale-while-revalidate=300');
+      headers.set('cache-control', 'no-cache');
+    } else if (url.pathname === '/version.txt') {
+      headers.set('cache-control', 'no-store');
     } else if (isAsset) {
       headers.set('cache-control', 'public, max-age=86400');
     }

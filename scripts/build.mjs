@@ -3,6 +3,7 @@
  * 用法：node scripts/build.mjs
  */
 import { mkdir, rm, copyFile, writeFile, readFile } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -29,13 +30,33 @@ for (const c of course.chapters) {
 await writeFile(path.join(dist, 'content/course.json'), JSON.stringify(course), 'utf8');
 log(`课程数据 content/course.json（${course.chapters.length} 章）`);
 
-// 2. 静态文件
-for (const f of ['index.html', 'style.css', 'app.js', 'auth.js', 'qrcode.min.js', 'favicon.svg', 'robots.txt']) {
+// 2. 静态资源版本号：内容变化时 URL 变化，避免浏览器/CDN 拿到旧 CSS 与 JS
+const versioned = ['style.css', 'app.js', 'auth.js', 'qrcode.min.js'];
+const hashes = {};
+for (const f of versioned) {
+  const p = path.join(src, f);
+  if (!existsSync(p)) continue;
+  hashes[f] = createHash('sha256').update(await readFile(p)).digest('hex').slice(0, 8);
+}
+let html = await readFile(path.join(src, 'index.html'), 'utf8');
+for (const [f, h] of Object.entries(hashes)) {
+  html = html.split('/' + f).join('/' + f + '?v=' + h);
+}
+await writeFile(path.join(dist, 'index.html'), html, 'utf8');
+log('index.html（静态资源已带内容版本号）');
+for (const f of versioned) {
   const from = path.join(src, f);
   if (!existsSync(from)) continue;
   await copyFile(from, path.join(dist, f));
   log(f);
 }
+for (const f of ['favicon.svg', 'robots.txt']) {
+  const from = path.join(src, f);
+  if (existsSync(from)) { await copyFile(from, path.join(dist, f)); log(f); }
+}
+await writeFile(path.join(dist, 'version.txt'),
+  Object.entries(hashes).map(([f, h]) => f + '=' + h).join('\n') + '\n', 'utf8');
+log('version.txt');
 
 // 3. Pages Worker
 const workerSrc = path.join(src, '_worker.js');

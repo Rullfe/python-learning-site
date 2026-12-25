@@ -122,6 +122,15 @@
     return `
     ${welcomeBar()}
     <section class="hero">
+      <div class="hero-art" aria-hidden="true"><div class="win">
+        <div class="win-bar"><i></i><i></i><i></i><span>hello.py</span></div>
+        <pre><span class="c"># 你的第一行 Python</span>
+<span class="k">def</span> <span class="f">greet</span>(name):
+    <span class="k">return</span> <span class="s">f"Hello, {name}!"</span>
+
+<span class="k">print</span>(greet(<span class="s">"Python"</span>))</pre>
+        <div class="out">Hello, Python!</div>
+      </div></div>
       <span class="eyebrow">${esc(COURSE.badge || '零基础到上手')}</span>
       <h1>${COURSE.headline}</h1>
       <p>${COURSE.intro}</p>
