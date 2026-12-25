@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>Python 学习站 · 从零基础到能做项目</title>
-  <meta name="description" content="一个纯前端实现的 Python 学习站：12 章循序渐进的教程、可复制的代码示例、章节自测与本地学习进度，部署在 Cloudflare Pages。" />
+  <meta name="description" content="一个纯前端实现的 Python 学习站：12 章循序渐进的教程、可复制的代码示例、章节自测、本地学习进度，以及带 TOTP 双因素验证的账号登录，部署在 Cloudflare Pages。" />
   <meta name="theme-color" content="#3776ab" />
   <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
   <link rel="stylesheet" href="/style.css" />
@@ -23,6 +23,7 @@
       <div class="search-panel" id="searchPanel" hidden></div>
     </div>
     <button class="icon-btn" id="themeBtn" aria-label="切换主题">🌙 深色</button>
+    <button class="icon-btn account-btn" id="accountBtn" aria-label="登录或账户"><span class="avatar">👤</span><span class="uname">登录 / 注册</span></button>
   </header>
 
   <div class="layout">
@@ -30,6 +31,12 @@
     <main class="main"><div id="view" class="wide"></div></main>
   </div>
 
+  <div class="auth-mask" id="authMask" role="dialog" aria-modal="true" aria-label="账号与双因素验证">
+    <div class="auth-modal" id="authModal"></div>
+  </div>
+
+  <script src="/qrcode.min.js"></script>
+  <script type="module" src="/auth.js"></script>
   <script type="module" src="/app.js"></script>
   <noscript><p style="padding:24px">本站需要开启 JavaScript。</p></noscript>
 </body>

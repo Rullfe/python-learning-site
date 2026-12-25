@@ -32,7 +32,9 @@
   function updateThemeBtn() {
     const dark = document.documentElement.dataset.theme === 'dark';
     const b = $('#themeBtn');
-    if (b) b.textContent = dark ? '☀ 浅色' : '🌙 深色';
+    if (b) b.innerHTML = dark
+      ? '<span class="ico">☀</span><span class="txt">浅色</span>'
+      : '<span class="ico">🌙</span><span class="txt">深色</span>';
   }
   function toggleTheme() {
     const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
@@ -107,6 +109,10 @@
   }
 
   /* ---------- 首页 ---------- */
+  function welcomeBar() {
+    const u = window.LearnAuth?.currentUser;
+    return u ? `<div class="welcome-bar"><span class="shield">🛡</span><span>已登录 <b>${esc(u.username)}</b>，双因素验证已开启。学习进度保存在本机浏览器。</span></div>` : '';
+  }
   function renderHome() {
     const total = COURSE.chapters.length;
     const minutes = COURSE.chapters.reduce((a, c) => a + (c.minutes || 0), 0);
@@ -114,6 +120,7 @@
     const pct = total ? Math.round((done / total) * 100) : 0;
     const firstUndone = COURSE.chapters.find((c) => !progress().done[c.id]) || COURSE.chapters[0];
     return `
+    ${welcomeBar()}
     <section class="hero">
       <span class="eyebrow">${esc(COURSE.badge || '零基础到上手')}</span>
       <h1>${COURSE.headline}</h1>
@@ -426,6 +433,9 @@
     navigate(href);
   });
   window.addEventListener('popstate', render);
+  window.addEventListener('learn-auth-changed', () => {
+    if (COURSE && parseRoute().view === 'home') render();
+  });
 
   async function boot() {
     initTheme();

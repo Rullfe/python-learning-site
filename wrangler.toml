@@ -4,8 +4,6 @@ pages_build_output_dir = "./dist"
 compatibility_date = "2025-01-01"
 compatibility_flags = ["nodejs_compat"]
 
-# _worker.js（Advanced Mode）会自动生效，无需额外绑定。
-# 如需自建 API 缓存，可在这里加 KV：
-# [[kv_namespaces]]
-# binding = "CACHE"
-# id = "xxx"
+# _worker.js（Advanced Mode）自动生效，提供 /api/* 与 /api/auth/*
+# 认证所需环境变量（AUTH_SECRET / KV_NAMESPACE_ID / CF_ACCOUNT_ID / CF_API_TOKEN）
+# 由 .github/workflows/deploy.yml 写入 Pages 项目生产环境，不写进本文件。

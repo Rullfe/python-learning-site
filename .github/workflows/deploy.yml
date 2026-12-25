@@ -11,6 +11,9 @@ jobs:
     permissions:
       contents: read
       issues: write
+    env:
+      PROJECT: python-learning-site
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -19,8 +22,6 @@ jobs:
 
       - name: Resolve Cloudflare account
         id: cf
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: |
           set -euo pipefail
           RESP=$(curl -fsS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
@@ -34,27 +35,107 @@ jobs:
           npm run build
 
       - name: Deploy Pages project (with _worker.js edge API)
-        id: pages
         env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ steps.cf.outputs.account_id }}
         run: |
           set -o pipefail
-          npx wrangler pages deploy dist --project-name=python-learning-site --branch=main 2>&1 | tee deploy.log
+          npx wrangler pages deploy dist --project-name="$PROJECT" --branch=main 2>&1 | tee deploy.log
 
-      - name: Report deployment diagnostics
-        if: always() && steps.pages.outcome == 'failure'
+      - name: Provision auth backend (KV + env vars)
+        id: provision
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ steps.cf.outputs.account_id }}
+        run: |
+          set -o pipefail
+          python3 - <<'PY' | tee provision.log
+          import json, os, secrets, urllib.request, urllib.error, sys
+
+          token = os.environ['CLOUDFLARE_API_TOKEN']
+          aid = os.environ['CLOUDFLARE_ACCOUNT_ID']
+          project = os.environ['PROJECT']
+          ns_title = 'learn-auth-' + project
+          base = 'https://api.cloudflare.com/client/v4'
+
+          def call(method, path, body=None):
+              data = json.dumps(body).encode() if body is not None else None
+              r = urllib.request.Request(base + path, data=data, method=method, headers={
+                  'Authorization': 'Bearer ' + token,
+                  'Content-Type': 'application/json'
+              })
+              try:
+                  with urllib.request.urlopen(r, timeout=45) as resp:
+                      return json.loads(resp.read() or b'{}')
+              except urllib.error.HTTPError as e:
+                  return {'success': False, 'status': e.code, 'raw': e.read().decode()[:400]}
+              except Exception as e:
+                  return {'success': False, 'raw': str(e)}
+
+          nsid = None
+          j = call('GET', f'/accounts/{aid}/storage/kv/namespaces?per_page=100')
+          if j.get('success'):
+              nsid = next((x['id'] for x in j.get('result', []) if x.get('title') == ns_title), None)
+          else:
+              print('KV list failed:', j)
+          if not nsid:
+              j = call('POST', f'/accounts/{aid}/storage/kv/namespaces', {'title': ns_title})
+              nsid = (j.get('result') or {}).get('id')
+              if not nsid: print('KV create failed:', j)
+
+          secret = secrets.token_hex(32)
+          vars = {
+              'AUTH_SECRET': {'type': 'secret_text', 'value': secret},
+              'SITE_NAME': {'type': 'plain_text', 'value': 'PyLab' if project.startswith('python') else 'CppLab'}
+          }
+          if nsid:
+              vars.update({
+                  'KV_NAMESPACE_ID': {'type': 'plain_text', 'value': nsid},
+                  'CF_ACCOUNT_ID': {'type': 'plain_text', 'value': aid},
+                  'CF_API_TOKEN': {'type': 'secret_text', 'value': token}
+              })
+          p = call('PATCH', f'/accounts/{aid}/pages/projects/{project}',
+                   {'deployment_configs': {'production': {'env_vars': vars}}})
+          ok = bool(p.get('success'))
+          print('bindings applied:', ok, '| kv:', bool(nsid), '|', '' if ok else str(p)[:400])
+          with open(os.environ['GITHUB_OUTPUT'], 'a') as f:
+              f.write('kv_enabled=' + ('true' if nsid and ok else 'false') + '\n')
+          PY
+
+      - name: Re-deploy to activate bindings
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ steps.cf.outputs.account_id }}
+        run: npx wrangler pages deploy dist --project-name="$PROJECT" --branch=main
+
+      - name: Smoke test & report
+        if: always()
         env:
           GH_TOKEN: ${{ github.token }}
+          KV_ENABLED: ${{ steps.provision.outputs.kv_enabled }}
         run: |
-          python3 - <<'PY' > payload.json
-          import json
-          try:
-              log = open('deploy.log').read()[-6000:]
-          except Exception:
-              log = 'no log'
-          print(json.dumps({'title': 'Cloudflare 部署诊断', 'body': '```\n' + log + '\n```'}, ensure_ascii=False))
+          sleep 12
+          python3 - <<'PY'
+          import json, os, urllib.request, urllib.error
+          project = os.environ['PROJECT']
+          lines = ['commit: `' + os.environ.get('GITHUB_SHA', '')[:8] + '`',
+                   'KV 持久化: `' + os.environ.get('KV_ENABLED', 'unknown') + '`']
+          for path in ['/api/auth/config', '/api/auth/me', '/api/health']:
+              try:
+                  with urllib.request.urlopen(f'https://{project}.pages.dev{path}', timeout=25) as r:
+                      lines.append(f'`{path}` → {r.status} ' + r.read().decode()[:300].replace('\n', ' '))
+              except Exception as e:
+                  lines.append(f'`{path}` → 失败: {e}')
+          body = '## 部署自检\n\n' + '\n\n'.join(lines)
+          print(body)
+          api = 'https://api.github.com/repos/' + os.environ['GITHUB_REPOSITORY']
+          hdr = {'Authorization': 'Bearer ' + os.environ['GH_TOKEN'], 'Accept': 'application/vnd.github+json', 'Content-Type': 'application/json'}
+          def call(method, path, data=None):
+              r = urllib.request.Request(api + path, data=json.dumps(data).encode() if data else None,
+                                         method=method, headers=hdr)
+              try:
+                  with urllib.request.urlopen(r, timeout=30) as x: return json.loads(x.read() or b'{}')
+              except Exception as e: return {}
+          issues = call('GET', '/issues?state=open&per_page=100')
+          old = next((i for i in issues if isinstance(issues, list) and i.get('title') == '部署自检报告'), None)
+          if isinstance(issues, list):
+              if old: call('PATCH', '/issues/' + str(old['number']), {'body': body})
+              else: call('POST', '/issues', {'title': '部署自检报告', 'body': body})
           PY
-          curl -fsS -X POST -H "Authorization: Bearer $GH_TOKEN" \
-            -H "Accept: application/vnd.github+json" \
-            "https://api.github.com/repos/${GITHUB_REPOSITORY}/issues" -d @payload.json || true

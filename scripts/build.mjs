@@ -30,7 +30,7 @@ await writeFile(path.join(dist, 'content/course.json'), JSON.stringify(course), 
 log(`课程数据 content/course.json（${course.chapters.length} 章）`);
 
 // 2. 静态文件
-for (const f of ['index.html', 'style.css', 'app.js', 'favicon.svg', 'robots.txt']) {
+for (const f of ['index.html', 'style.css', 'app.js', 'auth.js', 'qrcode.min.js', 'favicon.svg', 'robots.txt']) {
   const from = path.join(src, f);
   if (!existsSync(from)) continue;
   await copyFile(from, path.join(dist, f));
