@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Python 学习站 · 从零基础到能做项目</title>
+  <meta name="description" content="一个纯前端实现的 Python 学习站：12 章循序渐进的教程、可复制的代码示例、章节自测与本地学习进度，部署在 Cloudflare Pages。" />
+  <meta name="theme-color" content="#3776ab" />
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <button class="icon-btn" id="menuBtn" aria-label="目录">☰</button>
+    <a class="brand" href="/" style="color:inherit;text-decoration:none">
+      <span class="logo">Py</span>
+      <span><span id="siteTitle">Python 学习站</span><small id="siteSub">Learn Python, ship something.</small></span>
+    </a>
+    <span class="spacer"></span>
+    <div class="search-wrap">
+      <span class="ico">🔍</span>
+      <input id="search" type="search" placeholder="搜索章节 / 关键词（按 / 聚焦）" autocomplete="off" />
+      <div class="search-panel" id="searchPanel" hidden></div>
+    </div>
+    <button class="icon-btn" id="themeBtn" aria-label="切换主题">🌙 深色</button>
+  </header>
+
+  <div class="layout">
+    <aside class="sidebar" id="sidebar"></aside>
+    <main class="main"><div id="view" class="wide"></div></main>
+  </div>
+
+  <script type="module" src="/app.js"></script>
+  <noscript><p style="padding:24px">本站需要开启 JavaScript。</p></noscript>
+</body>
+</html>

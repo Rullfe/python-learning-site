@@ -1,0 +1,47 @@
+/**
+ * 构建脚本：把 src/ 组装成可直接部署到 Cloudflare Pages 的 dist/
+ * 用法：node scripts/build.mjs
+ */
+import { mkdir, rm, copyFile, writeFile, readFile } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const src = path.join(root, 'src');
+const dist = path.join(root, 'dist');
+
+const log = (m) => console.log('  ' + m);
+
+await rm(dist, { recursive: true, force: true });
+await mkdir(path.join(dist, 'content'), { recursive: true });
+
+// 1. 课程数据
+const mod = await import(pathToFileURL(path.join(src, 'content.mjs')).href);
+const course = mod.default;
+if (!course.chapters?.length) throw new Error('课程没有章节');
+const ids = new Set();
+for (const c of course.chapters) {
+  if (!c.id) throw new Error('章节缺少 id: ' + c.title);
+  if (ids.has(c.id)) throw new Error('章节 id 重复: ' + c.id);
+  ids.add(c.id);
+}
+await writeFile(path.join(dist, 'content/course.json'), JSON.stringify(course), 'utf8');
+log(`课程数据 content/course.json（${course.chapters.length} 章）`);
+
+// 2. 静态文件
+for (const f of ['index.html', 'style.css', 'app.js', 'favicon.svg', 'robots.txt']) {
+  const from = path.join(src, f);
+  if (!existsSync(from)) continue;
+  await copyFile(from, path.join(dist, f));
+  log(f);
+}
+
+// 3. Pages Worker
+const workerSrc = path.join(src, '_worker.js');
+if (existsSync(workerSrc)) {
+  await copyFile(workerSrc, path.join(dist, '_worker.js'));
+  log('_worker.js（/api/* 边缘接口 + SPA 回退）');
+}
+
+console.log(`\n✓ 构建完成 → ${path.relative(root, dist)}/`);

@@ -1,0 +1,11 @@
+# Cloudflare Pages 配置
+name = "python-learning-site"
+pages_build_output_dir = "./dist"
+compatibility_date = "2025-01-01"
+compatibility_flags = ["nodejs_compat"]
+
+# _worker.js（Advanced Mode）会自动生效，无需额外绑定。
+# 如需自建 API 缓存，可在这里加 KV：
+# [[kv_namespaces]]
+# binding = "CACHE"
+# id = "xxx"
